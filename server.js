@@ -37,6 +37,7 @@ import { createReporter, createTabHealthTracker, collectResourceSnapshot, classi
 import { mountDocs } from './lib/openapi.js';
 import { initSentry, captureException as sentryCaptureException, setupExpressErrorHandler as setupSentryErrorHandler, flush as sentryFlush } from './lib/sentry.js';
 import { prepareExternalCamoufoxExecutable } from './lib/camoufox-executable.js';
+import { mountV1Routes } from './lib/v1-bootstrap.js';
 
 const CONFIG = loadConfig();
 
@@ -6055,6 +6056,19 @@ const pluginCtx = {
   VirtualDisplay,
 };
 const loadedPlugins = await loadPlugins(app, pluginCtx);
+
+
+// --- qbrowser v1.1 contract routes (mounted before docs/error handler) ---
+try {
+  const _logAdapter = {
+    info: (m, x) => log('info', m, x || {}),
+    warn: (m, x) => log('warn', m, x || {}),
+    error: (m, x) => log('error', m, x || {}),
+  };
+  await mountV1Routes({ app, log: _logAdapter, register: getRegister() });
+} catch (err) {
+  log('error', 'v1 mount failed', { error: err.message, stack: err.stack });
+}
 
 // --- OpenAPI docs (after all routes are registered) ---
 mountDocs(app);
